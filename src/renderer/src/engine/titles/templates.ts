@@ -11,13 +11,23 @@ export interface TitleTemplate {
 
 // ------------------------------------------------------------- builders ----
 
-type TextOverrides = Partial<Omit<TitleTextLayer, 'stroke' | 'shadow' | 'box'>> & {
+/** Neutral values for the optional style objects (also used by the inspector when a layer lacks them). */
+export const TEXT_GRADIENT_DEFAULT: NonNullable<TitleTextLayer['gradient']> = { enabled: false, from: '#ffd36e', to: '#ff4f8b', angle: 90 }
+export const TEXT_GLOW_DEFAULT: NonNullable<TitleTextLayer['glow']> = { enabled: false, color: '#22d3ff', size: 30, strength: 0.5 }
+export const SHAPE_OUTLINE_DEFAULT: NonNullable<TitleShapeLayer['outline']> = { enabled: false, color: '#ffffff', width: 4, noFill: false }
+
+type TextOverrides = Partial<Omit<TitleTextLayer, 'stroke' | 'shadow' | 'box' | 'gradient' | 'glow'>> & {
   stroke?: Partial<TitleTextLayer['stroke']>
   shadow?: Partial<TitleTextLayer['shadow']>
   box?: Partial<TitleTextLayer['box']>
+  gradient?: Partial<NonNullable<TitleTextLayer['gradient']>>
+  glow?: Partial<NonNullable<TitleTextLayer['glow']>>
 }
 
-/** A text layer with sensible defaults (sizes are sequence px at 1080p). */
+/**
+ * A text layer with sensible defaults (sizes are sequence px at 1080p). The optional style fields are
+ * set explicitly to their neutral values, except textCase, which stays absent so `uppercase` keeps deciding.
+ */
 export function newTextLayer(o: TextOverrides = {}): TitleTextLayer {
   return {
     id: uid(),
@@ -33,12 +43,19 @@ export function newTextLayer(o: TextOverrides = {}): TitleTextLayer {
     letterSpacing: 0,
     lineHeight: 1.15,
     uppercase: false,
+    opacity: 1,
+    rotation: 0,
+    skew: 0,
+    wordSpacing: 0,
+    decoration: 'none',
     animIn: { type: 'fade', duration: 0.5 },
     animOut: { type: 'fade', duration: 0.5 },
     ...o,
     stroke: { enabled: false, color: '#000000', width: 4, ...o.stroke },
     shadow: { enabled: false, color: 'rgba(0,0,0,0.6)', blur: 12, x: 0, y: 4, ...o.shadow },
-    box: { enabled: false, color: 'rgba(0,0,0,0.6)', padding: 24, radius: 8, ...o.box }
+    box: { enabled: false, color: 'rgba(0,0,0,0.6)', padding: 24, radius: 8, opacity: 1, borderWidth: 0, borderColor: '#ffffff', ...o.box },
+    gradient: { ...TEXT_GRADIENT_DEFAULT, ...o.gradient },
+    glow: { ...TEXT_GLOW_DEFAULT, ...o.glow }
   }
 }
 
@@ -52,6 +69,9 @@ export function newShapeLayer(o: Partial<TitleShapeLayer> = {}): TitleShapeLayer
     h: 0.1,
     color: '#7c5cff',
     radius: 0,
+    opacity: 1,
+    rotation: 0,
+    outline: { ...SHAPE_OUTLINE_DEFAULT },
     animIn: { type: 'wipe', duration: 0.5 },
     animOut: { type: 'fade', duration: 0.4 },
     ...o
@@ -342,6 +362,123 @@ export const TITLE_TEMPLATES: TitleTemplate[] = [
       [],
       { type: 'gradient', from: '#7c5cff', to: '#ff5c8a', angle: 120 }
     )
+  },
+  {
+    id: 'gradient-headline',
+    name: 'Gradient Headline',
+    category: 'Title',
+    defaultDuration: 5,
+    create: () => spec([
+      newTextLayer({
+        text: 'Gradient Headline', fontFamily: 'Segoe UI Black, Segoe UI, sans-serif', fontWeight: 900, fontSize: 140, y: 0.47,
+        gradient: { enabled: true, from: '#ffd36e', to: '#ff4f8b', angle: 100 }, shadow: { ...SHADOW, color: 'rgba(0,0,0,0.35)', blur: 30, y: 10 },
+        animIn: anim('rise', 0.8), animOut: anim('fade', 0.5)
+      }),
+      newTextLayer({
+        text: 'Your subtitle here', fontFamily: 'Segoe UI, sans-serif', fontWeight: 600, fontSize: 36, letterSpacing: 10, uppercase: true,
+        color: '#f4f1ff', y: 0.6, shadow: { ...SHADOW, color: 'rgba(0,0,0,0.35)' }, animIn: anim('tracking', 1.2), animOut: anim('fade', 0.5)
+      })
+    ])
+  },
+  {
+    id: 'glow-title',
+    name: 'Glow Title',
+    category: 'Title',
+    defaultDuration: 5,
+    create: () => spec([
+      newTextLayer({
+        text: 'Glow Up', fontFamily: 'Bahnschrift, Segoe UI, sans-serif', fontWeight: 600, fontSize: 170, uppercase: true, letterSpacing: 18,
+        color: '#effdff', y: 0.48, glow: { enabled: true, color: '#22d3ff', size: 40, strength: 0.7 },
+        shadow: { enabled: true, color: 'rgba(0,0,0,0.5)', blur: 10, x: 0, y: 6 }, animIn: anim('glitch', 0.9), animOut: anim('tracking', 0.6)
+      }),
+      newTextLayer({
+        text: 'Season Two', fontFamily: 'Bahnschrift, Segoe UI, sans-serif', fontWeight: 400, fontSize: 36, uppercase: true, letterSpacing: 12,
+        color: '#c9f6ff', y: 0.61, glow: { enabled: true, color: '#22d3ff', size: 18, strength: 0.4 }, animIn: anim('fade', 1.2), animOut: anim('fade', 0.5)
+      })
+    ])
+  },
+  {
+    id: 'big-number',
+    name: 'Big Number',
+    category: 'Title',
+    defaultDuration: 3,
+    create: () => spec(
+      [
+        newTextLayer({
+          text: '3', fontFamily: 'Segoe UI Black, Segoe UI, sans-serif', fontWeight: 900, fontSize: 300, y: 0.47,
+          gradient: { enabled: true, from: '#ffffff', to: '#a9b8ff', angle: 180 }, shadow: { ...SHADOW, blur: 30, y: 12 },
+          animIn: anim('bounce', 0.9), animOut: anim('zoom', 0.3)
+        }),
+        newTextLayer({
+          text: 'days to go', fontFamily: 'Segoe UI, sans-serif', fontWeight: 600, fontSize: 40, letterSpacing: 10, uppercase: true,
+          color: '#e2e7ff', y: 0.73, shadow: SHADOW, animIn: anim('word', 0.9), animOut: anim('fade', 0.3)
+        })
+      ],
+      [
+        newShapeLayer({
+          kind: 'ellipse', x: 0.3854, y: 0.2663, w: 0.2292, h: 0.4074, color: '#7c5cff',
+          outline: { enabled: true, color: '#7c5cff', width: 14, noFill: true }, animIn: anim('pop', 0.6), animOut: anim('zoom', 0.3)
+        })
+      ]
+    )
+  },
+  {
+    id: 'lower-third-outline',
+    name: 'Lower Third Outline',
+    category: 'Lower Third',
+    defaultDuration: 5,
+    create: () => spec(
+      [
+        newTextLayer({
+          text: 'Sam Rivera', fontFamily: 'Segoe UI Semibold, Segoe UI, sans-serif', fontWeight: 600, fontSize: 56, align: 'left',
+          x: 0.085, y: 0.79, shadow: { ...SHADOW, color: 'rgba(0,0,0,0.45)' }, animIn: anim('rise', 0.6), animOut: anim('fade', 0.4)
+        }),
+        newTextLayer({
+          text: 'Field Reporter', fontFamily: 'Segoe UI, sans-serif', fontWeight: 400, fontSize: 28, letterSpacing: 6, uppercase: true,
+          color: '#d6d9e0', align: 'left', x: 0.085, y: 0.85, shadow: { ...SHADOW, color: 'rgba(0,0,0,0.45)' },
+          animIn: anim('rise', 0.8), animOut: anim('fade', 0.4)
+        })
+      ],
+      [
+        newShapeLayer({
+          x: 0.06, y: 0.74, w: 0.3, h: 0.15, color: 'rgba(0,0,0,0.25)', radius: 12,
+          outline: { enabled: true, color: '#ffffff', width: 3, noFill: false }, animIn: anim('wipe', 0.6), animOut: anim('wipe', 0.4)
+        }),
+        newShapeLayer({
+          kind: 'ellipse', x: 0.352, y: 0.726, w: 0.016, h: 0.0284, color: '#ff4d5e', animIn: anim('pop', 0.4), animOut: anim('fade', 0.3)
+        })
+      ]
+    )
+  },
+  {
+    id: 'kinetic-words',
+    name: 'Word by Word',
+    category: 'Social',
+    defaultDuration: 4,
+    create: () => spec([
+      newTextLayer({
+        text: 'Every word\nlands on the beat', fontFamily: 'Segoe UI Black, Segoe UI, sans-serif', fontWeight: 900, fontSize: 96,
+        lineHeight: 1.1, uppercase: true, stroke: { enabled: true, color: '#000000', width: 6 }, shadow: { ...SHADOW, blur: 18, y: 6 },
+        animIn: anim('word', 1.4), animOut: anim('fade', 0.3)
+      })
+    ])
+  },
+  {
+    id: 'social-pop',
+    name: 'Pop Callout',
+    category: 'Social',
+    defaultDuration: 4,
+    create: () => spec([
+      newTextLayer({
+        text: 'New video!', fontFamily: 'Segoe UI Black, Segoe UI, sans-serif', fontWeight: 900, fontSize: 110, uppercase: true,
+        color: '#111111', y: 0.42, rotation: -4, box: { enabled: true, color: '#ffe14d', padding: 28, radius: 18, borderWidth: 6, borderColor: '#111111' },
+        animIn: anim('letter-pop', 0.8), animOut: anim('glitch', 0.4)
+      }),
+      newTextLayer({
+        text: 'link in bio', fontFamily: 'Segoe UI, sans-serif', fontWeight: 700, fontSize: 48, y: 0.565, rotation: -4, decoration: 'underline',
+        shadow: SHADOW, animIn: anim('flip', 0.6), animOut: anim('fade', 0.3)
+      })
+    ])
   }
 ]
 

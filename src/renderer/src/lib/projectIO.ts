@@ -215,6 +215,20 @@ export async function openProjectCmd(path?: string): Promise<boolean> {
   }
 }
 
+/**
+ * Reopens the most recently used project other than the one already open (so after switching from
+ * A to B, this goes back to A).
+ */
+export async function openLastProjectCmd(): Promise<boolean> {
+  const current = useProject.getState().filePath?.toLowerCase()
+  const last = (await getRecentProjects()).find((p) => p.toLowerCase() !== current)
+  if (!last) {
+    toast(current ? 'No other recent project to open.' : 'No recent projects yet.')
+    return false
+  }
+  return openProjectCmd(last)
+}
+
 async function writeTo(path: string): Promise<boolean> {
   const name = projectNameFromPath(path)
   const store = useProject.getState()

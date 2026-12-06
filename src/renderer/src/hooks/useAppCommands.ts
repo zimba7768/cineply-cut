@@ -11,7 +11,7 @@ import {
   nudgeClips, pasteClips, selectAll, setTransition, splitAt, toggleLink
 } from '@/lib/editing'
 import {
-  checkRecovery, newProjectCmd, openProjectCmd, saveProject, saveProjectAs, startAutosave
+  checkRecovery, clearRecentProjects, newProjectCmd, openLastProjectCmd, openProjectCmd, saveProject, saveProjectAs, startAutosave
 } from '@/lib/projectIO'
 import { revealTime, zoomBy, zoomToFit } from '@/components/timeline/viewport'
 
@@ -101,9 +101,15 @@ function undoRedo(redo: boolean): void {
 
 export async function runMenuAction(action: string): Promise<void> {
   const ui = useUi.getState()
+  if (action.startsWith('openRecent:')) {
+    await openProjectCmd(action.slice('openRecent:'.length))
+    return
+  }
   switch (action) {
     case 'new': await newProjectCmd(); break
     case 'open': await openProjectCmd(); break
+    case 'openLast': await openLastProjectCmd(); break
+    case 'clearRecent': await clearRecentProjects(); break
     case 'save': await saveProject(); break
     case 'saveAs': await saveProjectAs(); break
     case 'import': await importMediaCmd(); break

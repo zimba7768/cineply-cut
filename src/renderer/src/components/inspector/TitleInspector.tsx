@@ -1,11 +1,12 @@
 import { useState, type JSX } from 'react'
 import type { Draft } from 'immer'
-import type { Clip, TitleAnimation, TitleShapeLayer, TitleSpec, TitleTextLayer } from '@shared/types'
+import type { Clip, TitleAnimation, TitleShapeLayer, TitleSpec, TitleTextCase, TitleTextLayer } from '@shared/types'
 import { useProject } from '@/store/project'
 import { updateClip } from '@/lib/editing'
 import { uid } from '@/lib/ids'
 import {
-  SYSTEM_FONTS, TITLE_CATEGORIES, TITLE_TEMPLATES, createTitleFromTemplate, getTitleTemplate, newShapeLayer, newTextLayer, primaryFontName
+  SHAPE_OUTLINE_DEFAULT, SYSTEM_FONTS, TEXT_GLOW_DEFAULT, TEXT_GRADIENT_DEFAULT, TITLE_CATEGORIES, TITLE_TEMPLATES, createTitleFromTemplate,
+  getTitleTemplate, newShapeLayer, newTextLayer, primaryFontName, textCaseOf
 } from '@/engine/titles'
 import { ColorInput, NumberSlider, Row, Section, Toggle } from '../ui/controls'
 import './Inspector.css'
@@ -26,8 +27,26 @@ const ANIMATIONS: { value: TitleAnimation; label: string }[] = [
   { value: 'typewriter', label: 'Typewriter' },
   { value: 'blur', label: 'Blur' },
   { value: 'wipe', label: 'Wipe' },
-  { value: 'letter-fade', label: 'Letter fade' }
+  { value: 'letter-fade', label: 'Letter fade' },
+  { value: 'letter-pop', label: 'Letter pop' },
+  { value: 'word', label: 'Word by word' },
+  { value: 'tracking', label: 'Tracking' },
+  { value: 'rise', label: 'Rise (mask reveal)' },
+  { value: 'bounce', label: 'Bounce' },
+  { value: 'spin', label: 'Spin' },
+  { value: 'flip', label: 'Flip' },
+  { value: 'glitch', label: 'Glitch' }
 ]
+
+const CASES: { value: TitleTextCase; label: string }[] = [
+  { value: 'none', label: 'As typed' },
+  { value: 'upper', label: 'UPPERCASE' },
+  { value: 'lower', label: 'lowercase' },
+  { value: 'title', label: 'Title Case' }
+]
+
+const SHAPE_NAMES: Record<TitleShapeLayer['kind'], string> = { rect: 'Rectangle', line: 'Line', ellipse: 'Ellipse' }
+const SHAPE_ICONS: Record<TitleShapeLayer['kind'], string> = { rect: '▭', line: '─', ellipse: '◯' }
 
 const WEIGHTS: [number, string][] = [
   [100, 'Thin'], [200, 'Extra Light'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'],
@@ -79,9 +98,13 @@ function LayerList(props: { spec: TitleSpec; selected: Selected | null; onSelect
     })
     props.onSelect({ kind: 'text', id: layer.id })
   }
-  const addShape = (kind: 'rect' | 'line'): void => {
-    const shape = newShapeLayer(kind === 'line' ? { kind, x: 0.4, y: 0.6, w: 0.2, h: 0.005, color: '#ffffff' } : { kind })
-    edit(kind === 'line' ? 'Add line' : 'Add rectangle', (s) => {
+  const addShape = (kind: TitleShapeLayer['kind']): void => {
+    const shape = newShapeLayer(
+      kind === 'line' ? { kind, x: 0.4, y: 0.6, w: 0.2, h: 0.005, color: '#ffffff' }
+        : kind === 'ellipse' ? { kind, x: 0.425, y: 0.3667, w: 0.15, h: 0.2667 } // a circle on a 16:9 frame
+          : { kind }
+    )
+    edit(`Add ${SHAPE_NAMES[kind].toLowerCase()}`, (s) => {
       s.shapes.push(shape)
     })
     props.onSelect({ kind: 'shape', id: shape.id })
@@ -121,8 +144,8 @@ function LayerList(props: { spec: TitleSpec; selected: Selected | null; onSelect
       label: t.text.split('\n')[0] || '(empty text)'
     })).reverse(),
     ...spec.shapes.map((s, i) => ({
-      sel: { kind: 'shape' as const, id: s.id }, icon: s.kind === 'line' ? '─' : '▭', index: i, count: spec.shapes.length,
-      label: s.kind === 'line' ? 'Line' : 'Rectangle'
+      sel: { kind: 'shape' as const, id: s.id }, icon: SHAPE_ICONS[s.kind] ?? '▭', index: i, count: spec.shapes.length,
+      label: SHAPE_NAMES[s.kind] ?? 'Shape'
     })).reverse()
   ]
 
@@ -131,6 +154,7 @@ function LayerList(props: { spec: TitleSpec; selected: Selected | null; onSelect
       <div className="tti-layer-buttons">
         <button className="btn small" onClick={addText}>+ Text</button>
         <button className="btn small" onClick={() => addShape('rect')}>+ Rectangle</button>
+        <button className="btn small" onClick={() => addShape('ellipse')}>+ Ellipse</button>
         <button className="btn small" onClick={() => addShape('line')}>+ Line</button>
       </div>
       <div className="tti-layers">
@@ -167,6 +191,19 @@ function TextLayerEditor(props: { layer: TitleTextLayer; edit: Edit }): JSX.Elem
   // Match the list by primary family so 'Georgia, serif' and 'Georgia' select the same entry.
   const primary = primaryFontName(t.fontFamily).toLowerCase()
   const listed = SYSTEM_FONTS.find((f) => f.value === t.fontFamily) ?? SYSTEM_FONTS.find((f) => primaryFontName(f.value).toLowerCase() === primary)
+  // Optional style objects are absent on layers from older projects; edit a default copy in that case.
+  const gradient = t.gradient ?? TEXT_GRADIENT_DEFAULT
+  const glow = t.glow ?? TEXT_GLOW_DEFAULT
+  const setGradient = (fn: (g: NonNullable<TitleTextLayer['gradient']>) => void, coalesce?: string): void =>
+    set('Text gradient', (l) => {
+      l.gradient ??= { ...TEXT_GRADIENT_DEFAULT }
+      fn(l.gradient)
+    }, coalesce)
+  const setGlow = (fn: (g: NonNullable<TitleTextLayer['glow']>) => void, coalesce?: string): void =>
+    set('Text glow', (l) => {
+      l.glow ??= { ...TEXT_GLOW_DEFAULT }
+      fn(l.glow)
+    }, coalesce)
 
   return (
     <>
@@ -197,10 +234,30 @@ function TextLayerEditor(props: { layer: TitleTextLayer; edit: Edit }): JSX.Elem
         </Row>
         <Row label="Style">
           <Toggle value={t.italic} label="Italic" onChange={(v) => set('Italic', (l) => { l.italic = v })} />
-          <Toggle value={t.uppercase} label="All caps" onChange={(v) => set('All caps', (l) => { l.uppercase = v })} />
         </Row>
-        <Row label="Color">
-          <ColorInput value={t.color} onChange={(v) => set('Text color', (l) => { l.color = v }, 'color')} />
+        <Row label="Case">
+          <select
+            className="select grow"
+            value={textCaseOf(t)}
+            onChange={(e) => set('Text case', (l) => {
+              const c = e.target.value as TitleTextCase
+              l.textCase = c
+              l.uppercase = c === 'upper'
+            })}
+          >
+            {CASES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </Row>
+        <Row label="Decoration">
+          <select
+            className="select grow"
+            value={t.decoration ?? 'none'}
+            onChange={(e) => set('Text decoration', (l) => { l.decoration = e.target.value as NonNullable<TitleTextLayer['decoration']> })}
+          >
+            <option value="none">None</option>
+            <option value="underline">Underline</option>
+            <option value="strike">Strikethrough</option>
+          </select>
         </Row>
         <Row label="Align">
           <div className="tti-segment">
@@ -217,15 +274,58 @@ function TextLayerEditor(props: { layer: TitleTextLayer; edit: Edit }): JSX.Elem
         <Row label="Position Y">
           <NumberSlider value={t.y} min={0} max={1} step={0.001} onChange={(v) => set('Move text', (l) => { l.y = v }, 'y')} />
         </Row>
+        <Row label="Rotation">
+          <NumberSlider value={t.rotation ?? 0} min={-180} max={180} step={1} unit="°" onChange={(v) => set('Rotate text', (l) => { l.rotation = v }, 'rotation')} />
+        </Row>
+        <Row label="Slant" title="Leans the text sideways (a faux italic for any font)">
+          <NumberSlider value={t.skew ?? 0} min={-45} max={45} step={1} unit="°" onChange={(v) => set('Slant text', (l) => { l.skew = v }, 'skew')} />
+        </Row>
         <Row label="Tracking">
           <NumberSlider value={t.letterSpacing} min={-20} max={120} step={1} unit="px" onChange={(v) => set('Letter spacing', (l) => { l.letterSpacing = v }, 'tracking')} />
+        </Row>
+        <Row label="Word spacing">
+          <NumberSlider value={t.wordSpacing ?? 0} min={-20} max={200} step={1} unit="px" onChange={(v) => set('Word spacing', (l) => { l.wordSpacing = v }, 'word-spacing')} />
         </Row>
         <Row label="Line height">
           <NumberSlider value={t.lineHeight} min={0.6} max={3} step={0.05} onChange={(v) => set('Line height', (l) => { l.lineHeight = v }, 'leading')} />
         </Row>
       </Section>
 
-      <Section title="Stroke, shadow & box" defaultOpen={t.stroke.enabled || t.shadow.enabled || t.box.enabled}>
+      <Section title="Fill & opacity">
+        <Row label="Fill">
+          <select
+            className="select grow"
+            value={gradient.enabled ? 'gradient' : 'solid'}
+            onChange={(e) => set('Text fill', (l) => {
+              const on = e.target.value === 'gradient'
+              if (!l.gradient) l.gradient = { ...TEXT_GRADIENT_DEFAULT, from: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : TEXT_GRADIENT_DEFAULT.from }
+              l.gradient.enabled = on
+            })}
+          >
+            <option value="solid">Solid colour</option>
+            <option value="gradient">Gradient</option>
+          </select>
+        </Row>
+        {!gradient.enabled && (
+          <Row label="Color">
+            <ColorInput value={t.color} onChange={(v) => set('Text color', (l) => { l.color = v }, 'color')} />
+          </Row>
+        )}
+        {gradient.enabled && (
+          <>
+            <Row label="From"><ColorInput value={gradient.from} onChange={(v) => setGradient((g) => { g.from = v }, 'gradient-from')} /></Row>
+            <Row label="To"><ColorInput value={gradient.to} onChange={(v) => setGradient((g) => { g.to = v }, 'gradient-to')} /></Row>
+            <Row label="Angle">
+              <NumberSlider value={gradient.angle} min={0} max={360} step={1} unit="°" onChange={(v) => setGradient((g) => { g.angle = v }, 'gradient-angle')} />
+            </Row>
+          </>
+        )}
+        <Row label="Opacity">
+          <NumberSlider value={t.opacity ?? 1} min={0} max={1} step={0.01} onChange={(v) => set('Text opacity', (l) => { l.opacity = v }, 'opacity')} />
+        </Row>
+      </Section>
+
+      <Section title="Stroke, shadow & glow" defaultOpen={t.stroke.enabled || t.shadow.enabled || glow.enabled}>
         <Row label="Stroke"><Toggle value={t.stroke.enabled} label="Outline" onChange={(v) => set('Text stroke', (l) => { l.stroke.enabled = v })} /></Row>
         {t.stroke.enabled && (
           <>
@@ -235,7 +335,7 @@ function TextLayerEditor(props: { layer: TitleTextLayer; edit: Edit }): JSX.Elem
             </Row>
           </>
         )}
-        <Row label="Shadow"><Toggle value={t.shadow.enabled} label="Drop shadow / glow" onChange={(v) => set('Text shadow', (l) => { l.shadow.enabled = v })} /></Row>
+        <Row label="Shadow"><Toggle value={t.shadow.enabled} label="Drop shadow" onChange={(v) => set('Text shadow', (l) => { l.shadow.enabled = v })} /></Row>
         {t.shadow.enabled && (
           <>
             <Row label="Shadow color"><ColorInput value={t.shadow.color} onChange={(v) => set('Shadow color', (l) => { l.shadow.color = v }, 'shadow-color')} /></Row>
@@ -244,12 +344,34 @@ function TextLayerEditor(props: { layer: TitleTextLayer; edit: Edit }): JSX.Elem
             <Row label="Offset Y"><NumberSlider value={t.shadow.y} min={-60} max={60} step={1} unit="px" onChange={(v) => set('Shadow offset', (l) => { l.shadow.y = v }, 'shadow-y')} /></Row>
           </>
         )}
+        <Row label="Glow"><Toggle value={glow.enabled} label="Outer glow" onChange={(v) => setGlow((g) => { g.enabled = v })} /></Row>
+        {glow.enabled && (
+          <>
+            <Row label="Glow color"><ColorInput value={glow.color} onChange={(v) => setGlow((g) => { g.color = v }, 'glow-color')} /></Row>
+            <Row label="Size"><NumberSlider value={glow.size} min={0} max={150} step={1} unit="px" onChange={(v) => setGlow((g) => { g.size = v }, 'glow-size')} /></Row>
+            <Row label="Intensity"><NumberSlider value={glow.strength} min={0} max={1} step={0.01} onChange={(v) => setGlow((g) => { g.strength = v }, 'glow-strength')} /></Row>
+          </>
+        )}
+      </Section>
+
+      <Section title="Box" defaultOpen={t.box.enabled}>
         <Row label="Box"><Toggle value={t.box.enabled} label="Background box" onChange={(v) => set('Text box', (l) => { l.box.enabled = v })} /></Row>
         {t.box.enabled && (
           <>
             <Row label="Box color"><ColorInput value={t.box.color} onChange={(v) => set('Box color', (l) => { l.box.color = v }, 'box-color')} /></Row>
+            <Row label="Box opacity">
+              <NumberSlider value={t.box.opacity ?? 1} min={0} max={1} step={0.01} onChange={(v) => set('Box opacity', (l) => { l.box.opacity = v }, 'box-opacity')} />
+            </Row>
             <Row label="Padding"><NumberSlider value={t.box.padding} min={0} max={160} step={1} unit="px" onChange={(v) => set('Box padding', (l) => { l.box.padding = v }, 'box-padding')} /></Row>
             <Row label="Radius"><NumberSlider value={t.box.radius} min={0} max={120} step={1} unit="px" onChange={(v) => set('Box radius', (l) => { l.box.radius = v }, 'box-radius')} /></Row>
+            <Row label="Border">
+              <NumberSlider value={t.box.borderWidth ?? 0} min={0} max={40} step={0.5} unit="px" onChange={(v) => set('Box border', (l) => { l.box.borderWidth = v }, 'box-border')} />
+            </Row>
+            {(t.box.borderWidth ?? 0) > 0 && (
+              <Row label="Border color">
+                <ColorInput value={t.box.borderColor ?? '#ffffff'} onChange={(v) => set('Box border color', (l) => { l.box.borderColor = v }, 'box-border-color')} />
+              </Row>
+            )}
           </>
         )}
       </Section>
@@ -282,13 +404,20 @@ function ShapeLayerEditor(props: { shape: TitleShapeLayer; edit: Edit }): JSX.El
       if (l) fn(l)
     }, coalesce ? `${s.id}:${coalesce}` : undefined)
   const geometry: [keyof Pick<TitleShapeLayer, 'x' | 'y' | 'w' | 'h'>, string][] = [['x', 'X'], ['y', 'Y'], ['w', 'Width'], ['h', 'Height']]
+  const outline = s.outline ?? SHAPE_OUTLINE_DEFAULT
+  const setOutline = (fn: (o: NonNullable<TitleShapeLayer['outline']>) => void, coalesce?: string): void =>
+    set('Shape outline', (l) => {
+      l.outline ??= { ...SHAPE_OUTLINE_DEFAULT }
+      fn(l.outline)
+    }, coalesce)
 
   return (
     <>
-      <Section title={s.kind === 'line' ? 'Line' : 'Rectangle'}>
+      <Section title={SHAPE_NAMES[s.kind] ?? 'Shape'}>
         <Row label="Kind">
           <select className="select grow" value={s.kind} onChange={(e) => set('Shape kind', (l) => { l.kind = e.target.value as TitleShapeLayer['kind'] })}>
             <option value="rect">Rectangle</option>
+            <option value="ellipse">Ellipse</option>
             <option value="line">Line (rounded bar)</option>
           </select>
         </Row>
@@ -297,11 +426,29 @@ function ShapeLayerEditor(props: { shape: TitleShapeLayer; edit: Edit }): JSX.El
             <NumberSlider value={s[k]} min={0} max={1} step={0.001} onChange={(v) => set('Edit shape', (l) => { l[k] = v }, k)} />
           </Row>
         ))}
+        <Row label="Rotation">
+          <NumberSlider value={s.rotation ?? 0} min={-180} max={180} step={1} unit="°" onChange={(v) => set('Rotate shape', (l) => { l.rotation = v }, 'rotation')} />
+        </Row>
         <Row label="Color"><ColorInput value={s.color} onChange={(v) => set('Shape color', (l) => { l.color = v }, 'color')} /></Row>
+        <Row label="Opacity">
+          <NumberSlider value={s.opacity ?? 1} min={0} max={1} step={0.01} onChange={(v) => set('Shape opacity', (l) => { l.opacity = v }, 'opacity')} />
+        </Row>
         {s.kind === 'rect' && (
           <Row label="Corner radius">
             <NumberSlider value={s.radius} min={0} max={200} step={1} unit="px" onChange={(v) => set('Corner radius', (l) => { l.radius = v }, 'radius')} />
           </Row>
+        )}
+      </Section>
+      <Section title="Outline" defaultOpen={outline.enabled}>
+        <Row label="Outline"><Toggle value={outline.enabled} label="Draw outline" onChange={(v) => setOutline((o) => { o.enabled = v })} /></Row>
+        {outline.enabled && (
+          <>
+            <Row label="Outline color"><ColorInput value={outline.color} onChange={(v) => setOutline((o) => { o.color = v }, 'outline-color')} /></Row>
+            <Row label="Width">
+              <NumberSlider value={outline.width} min={0} max={60} step={0.5} unit="px" onChange={(v) => setOutline((o) => { o.width = v }, 'outline-width')} />
+            </Row>
+            <Row label="Fill"><Toggle value={outline.noFill} label="Outline only (no fill)" onChange={(v) => setOutline((o) => { o.noFill = v })} /></Row>
+          </>
         )}
       </Section>
       <Section title="Animation">

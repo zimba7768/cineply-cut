@@ -1,6 +1,6 @@
 # Cineply Cut
 
-**A free, open-source video editor for Windows.** It has a multi-track timeline, 33 transitions, animated titles, full audio editing, and built-in [Higgsfield](https://higgsfield.ai) AI generation.
+**A free, open-source video editor for Windows.** It has a multi-track timeline, 42 transitions, animated titles, full audio editing, and built-in [Higgsfield](https://higgsfield.ai) AI generation.
 
 Cineply Cut covers the parts of a Premiere-style editor that most projects need, and leaves out the rest.
 
@@ -10,13 +10,14 @@ Cineply Cut covers the parts of a Premiere-style editor that most projects need,
 - Unlimited video and audio tracks, with lock, hide/mute, solo, and resizable heights
 - Select, razor, and ripple tools; trim handles; snapping; marquee selection; linked video and audio clips
 - Ripple delete, copy/paste, duplicate, nudge, clip speed, markers, and in/out points
-- Undo/redo for everything, project save/open (`.cineply`), and autosave with crash recovery
+- Undo/redo for everything, project save/open (`.cineply`), Open Last Project and a recent-projects list, and autosave with crash recovery
 - Drag files in from Explorer. Formats Chromium can't play, such as HEVC or ProRes, are converted automatically.
 
 ### Video
-- **33 transitions:**
+- **42 transitions:**
   - Dissolve: cross, additive, film, blur, and luma fade; dip to black/white
-  - Wipe: wipe, clock wipe, barn door, blinds, checkerboard, ink spread
+  - Wipe: wipe (any angle), clock wipe, barn door, blinds, checkerboard, ink spread, zig-zag, wave, interlace, box, spiral, star, heart, shape grid, brush strokes
+  - Every wipe has easing, reverse, and an optional coloured, glowing border on the moving edge
   - Iris shapes
   - Push, slide, split, and whip pan
   - Zoom: zoom in, zoom out, cross zoom, spin
@@ -30,9 +31,11 @@ Cineply Cut covers the parts of a Premiere-style editor that most projects need,
 - Motion and opacity: position, scale, rotation, crop, opacity, blend modes, and color adjustments, all keyframeable
 
 ### Titles
-- 16 animated templates, including lower thirds, credits, a news banner, quote, neon, a social hook, and a typewriter
-- Multiple text and shape layers per title, with 32 Windows fonts, stroke, shadow, background boxes, gradients, and image backgrounds
-- 12 in/out animations: fade, slide, zoom, pop, typewriter, blur, wipe, and per-letter fade
+- 22 animated templates, including lower thirds, credits, a news banner, quote, neon, gradient and glow headlines, a big number, word-by-word captions, and social callouts
+- Multiple text and shape layers (rectangle, ellipse, line) per title, with 32 Windows fonts
+- Text styling: gradient fill, opacity, rotation, slant, letter and word spacing, case, underline/strikethrough, stroke, drop shadow, outer glow, and background boxes with borders
+- Title backgrounds: solid colour, gradient, or an image/video still
+- 20 in/out animations: fade, slide, zoom, pop, typewriter, blur, wipe, letter fade, letter pop, word by word, tracking, rise, bounce, spin, flip, and glitch
 
 ### Audio
 - Waveforms, per-clip gain and pan, fades, volume keyframes, and automatic crossfades
@@ -84,6 +87,7 @@ Your keys are encrypted with Windows' secure storage and are only ever sent to `
 | M | Add marker |
 | + / − / \\ | Zoom in / zoom out / zoom to fit |
 | S | Toggle snapping |
+| Ctrl+Shift+O | Open last project |
 | Ctrl+I / Ctrl+M / Ctrl+T | Import / export / new title |
 
 Help → Keyboard Shortcuts in the app lists them all.

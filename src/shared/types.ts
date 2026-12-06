@@ -135,7 +135,15 @@ export interface TransitionSpec {
 export type TitleAnimation =
   | 'none' | 'fade' | 'slide-up' | 'slide-down' | 'slide-left' | 'slide-right'
   | 'zoom' | 'pop' | 'typewriter' | 'blur' | 'wipe' | 'letter-fade'
+  | 'bounce' | 'spin' | 'flip' | 'tracking' | 'letter-pop' | 'word' | 'rise' | 'glitch'
 
+/** Text case applied when drawing; see TitleTextLayer.textCase. */
+export type TitleTextCase = 'none' | 'upper' | 'lower' | 'title'
+
+/*
+ * Style fields marked optional are absent in projects saved before they existed, so they load unchanged;
+ * the renderer treats a missing field as its default (the original look).
+ */
 export interface TitleTextLayer {
   id: Id
   text: string
@@ -152,19 +160,44 @@ export interface TitleTextLayer {
   uppercase: boolean
   stroke: { enabled: boolean; color: string; width: number }
   shadow: { enabled: boolean; color: string; blur: number; x: number; y: number }
-  box: { enabled: boolean; color: string; padding: number; radius: number } // background plate behind text
+  box: {
+    enabled: boolean
+    color: string
+    padding: number
+    radius: number
+    opacity?: number // 0..1, default 1
+    borderWidth?: number // px, default 0 = no border
+    borderColor?: string // default '#ffffff'
+  } // background plate behind text
   animIn: { type: TitleAnimation; duration: number }
   animOut: { type: TitleAnimation; duration: number }
+  // ---- optional style fields (absent in older projects) ----
+  /** Case transform; when absent, `uppercase` decides ('upper' or 'none'). Keep `uppercase` in sync when setting it. */
+  textCase?: TitleTextCase
+  opacity?: number // 0..1, default 1
+  rotation?: number // degrees about the text block centre, default 0
+  skew?: number // horizontal slant in degrees (positive leans right), default 0
+  wordSpacing?: number // extra px between words, default 0
+  /** Gradient fill across the text block; replaces `color` while enabled. Angle uses the CSS convention (0° = up). */
+  gradient?: { enabled: boolean; from: string; to: string; angle: number }
+  /** Outer glow, independent of the drop shadow. size = blur radius px, strength 0..1. */
+  glow?: { enabled: boolean; color: string; size: number; strength: number }
+  decoration?: 'none' | 'underline' | 'strike' // default 'none'
 }
 
 export interface TitleShapeLayer {
   id: Id
-  kind: 'rect' | 'line'
+  kind: 'rect' | 'line' | 'ellipse'
   x: number; y: number; w: number; h: number // 0..1 of frame
   color: string
   radius: number
   animIn: { type: TitleAnimation; duration: number }
   animOut: { type: TitleAnimation; duration: number }
+  // ---- optional style fields (absent in older projects) ----
+  opacity?: number // 0..1, default 1
+  rotation?: number // degrees about the shape centre, default 0
+  /** Outline drawn centred on the shape's edge; noFill leaves only the outline. */
+  outline?: { enabled: boolean; color: string; width: number; noFill: boolean }
 }
 
 export interface TitleSpec {

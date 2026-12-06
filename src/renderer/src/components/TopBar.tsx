@@ -3,7 +3,7 @@ import { useProject } from '@/store/project'
 import { useUi, type Tool } from '@/store/ui'
 import { Icon } from '@/components/timeline/icons'
 import {
-  clearRecentProjects, getRecentProjects, newProjectCmd, openProjectCmd, projectNameFromPath, saveProject, saveProjectAs
+  clearRecentProjects, getRecentProjects, newProjectCmd, openLastProjectCmd, openProjectCmd, projectNameFromPath, saveProject, saveProjectAs
 } from '@/lib/projectIO'
 import { importMediaCmd } from '@/hooks/useAppCommands'
 import './TopBar.css'
@@ -124,6 +124,7 @@ function ProjectMenu(props: { name: string; dirty: boolean }): JSX.Element {
         <div className="topbar-menu">
           <button onClick={() => run(newProjectCmd)}><span>New project</span><kbd>Ctrl+N</kbd></button>
           <button onClick={() => run(() => openProjectCmd())}><span>Open…</span><kbd>Ctrl+O</kbd></button>
+          <button disabled={recent.length === 0} onClick={() => run(openLastProjectCmd)}><span>Open last project</span><kbd>Ctrl+Shift+O</kbd></button>
           <button onClick={() => run(saveProject)}><span>Save</span><kbd>Ctrl+S</kbd></button>
           <button onClick={() => run(saveProjectAs)}><span>Save as…</span><kbd>Ctrl+Shift+S</kbd></button>
           <div className="topbar-menu-sep" />

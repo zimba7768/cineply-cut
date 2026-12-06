@@ -1,6 +1,6 @@
 import { app, BrowserWindow, Menu, dialog, ipcMain, protocol, safeStorage, shell } from 'electron'
 import { createReadStream, existsSync, promises as fsp, statSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import { Readable } from 'node:stream'
 import { ffmpegPath, ffprobe, makePlayable, runFfmpeg, cancelFfmpeg, thumbnail } from './ffmpeg'
 import { registerHiggsfieldIpc } from './higgsfield'
@@ -203,6 +203,7 @@ function registerIpc(): void {
     const s = await loadSettings()
     s[key] = value
     await saveSettings()
+    if (key === RECENT_KEY) await buildMenu()
   })
   ipcMain.handle('settings:getSecret', (_e, key: string) => getSecret(key))
   ipcMain.handle('settings:setSecret', (_e, key: string, value: string) => setSecret(key, value))
@@ -239,14 +240,36 @@ function registerIpc(): void {
   ipcMain.on('app:setTitle', (_e, t: string) => mainWindow?.setTitle(t))
 }
 
-function buildMenu(): void {
+/** Settings key of the recent-projects list (most recent first), written by the renderer. */
+const RECENT_KEY = 'recentProjects'
+
+async function recentProjects(): Promise<string[]> {
+  const list = (await loadSettings())[RECENT_KEY]
+  return Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string') : []
+}
+
+async function buildMenu(): Promise<void> {
   const act = (action: string) => () => send('menu', action)
+  const recent = await recentProjects()
+  const recentItems: Electron.MenuItemConstructorOptions[] = recent.length
+    ? [
+        ...recent.map((p, i) => ({
+          // "&1 Name   (C:\folder)" — & marks the mnemonic, so literal ampersands are doubled.
+          label: `${i < 9 ? `&${i + 1}  ` : ''}${`${basename(p).replace(/\.cineply$/i, '')}   (${dirname(p)})`.replace(/&/g, '&&')}`,
+          click: act(`openRecent:${p}`)
+        })),
+        { type: 'separator' },
+        { label: 'Clear Recent Projects', click: act('clearRecent') }
+      ]
+    : [{ label: 'No recent projects', enabled: false }]
   const template: Electron.MenuItemConstructorOptions[] = [
     {
       label: 'File',
       submenu: [
         { label: 'New Project', accelerator: 'CmdOrCtrl+N', click: act('new') },
         { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: act('open') },
+        { label: 'Open Last Project', accelerator: 'CmdOrCtrl+Shift+O', enabled: recent.length > 0, click: act('openLast') },
+        { label: 'Open Recent', submenu: recentItems },
         { type: 'separator' },
         { label: 'Save', accelerator: 'CmdOrCtrl+S', click: act('save') },
         { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', click: act('saveAs') },
@@ -335,7 +358,7 @@ app.whenReady().then(() => {
   registerHiggsfieldIpc()
   registerAudioIpc()
   registerExportIpc()
-  buildMenu()
+  void buildMenu()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

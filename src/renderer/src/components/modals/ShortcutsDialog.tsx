@@ -57,6 +57,7 @@ export const SHORTCUTS: { group: string; items: [string, string][] }[] = [
     items: [
       ['Ctrl+N', 'New project'],
       ['Ctrl+O', 'Open project'],
+      ['Ctrl+Shift+O', 'Open last project'],
       ['Ctrl+S', 'Save'],
       ['Ctrl+Shift+S', 'Save as'],
       ['Ctrl+I', 'Import media'],
