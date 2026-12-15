@@ -85,7 +85,32 @@ function planTrack(project: Project, trackId: string, t: number): TrackItem[] {
     const layer = layerAt(project, c, t)
     if (layer) items.push({ kind: 'clip', layer })
   }
+  if (items.length === 0) {
+    const held = bridgeGap(project, clips, t)
+    if (held) items.push({ kind: 'clip', layer: held })
+  }
   return items
+}
+
+/**
+ * Clip lengths come from the media's real duration, which is rarely a whole number of sequence frames,
+ * while starts snap to frames. So clips that look back to back can leave a gap shorter than one frame,
+ * which would flash black. Inside such a gap the outgoing clip holds its last frame.
+ */
+function bridgeGap(project: Project, clips: Clip[], t: number): LayerPlan | null {
+  const frame = 1 / project.sequence.fps
+  let prev: Clip | null = null
+  for (const c of clips) {
+    if (c.start > t) {
+      if (!prev || c.start - clipEnd(prev) >= frame - 1e-6) return null
+      // 1 ms before the end is inside the last frame, and far enough from the clock for the preview's
+      // MediaPool to treat the clip as holding a frame rather than playing.
+      return layerAt(project, prev, clipEnd(prev) - 1e-3)
+    }
+    if (clipEnd(c) > t) return null // t is inside a clip that draws nothing: not a gap
+    if (!prev || clipEnd(c) > clipEnd(prev)) prev = c
+  }
+  return null
 }
 
 /** Visible video tracks, bottom-up (V1 first). */

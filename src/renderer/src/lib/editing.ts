@@ -126,7 +126,10 @@ export function resolveMediaTargets(
   start: number,
   trackId?: Id
 ): { videoTrackId?: Id; audioTrackId?: Id; duration: number } {
-  const duration = mediaDuration(media)
+  // A whole number of sequence frames: starts snap to frames, so the clip's end does too. Otherwise a clip
+  // placed after it can't touch it exactly, leaving a sub-frame gap (a black flash) or overlap.
+  const fps = p.sequence.fps
+  const duration = Math.max(1, Math.floor(mediaDuration(media) * fps + 1e-6)) / fps
   const end = start + duration
   const wantsVideo = media.kind === 'image' || (media.kind === 'video' && media.hasVideo)
   const wantsAudio = media.kind !== 'image' && media.hasAudio
